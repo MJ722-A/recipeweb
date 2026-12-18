@@ -125,9 +125,11 @@ class RecipeApiService {
     Map<String, String> params = const {},
   }) async {
     final buffer = StringBuffer('$_baseUrl/$startIdx/$endIdx');
-    for (final entry in params.entries) {
-      final encodedVal = Uri.encodeComponent(entry.value);
-      buffer.write('/${entry.key}=$encodedVal');
+    if (params.isNotEmpty) {
+      final paramQuery = params.entries
+          .map((e) => '${e.key}=${Uri.encodeComponent(e.value)}')
+          .join('&');
+      buffer.write('/$paramQuery');
     }
 
     final uri = Uri.parse(buffer.toString());
@@ -138,7 +140,12 @@ class RecipeApiService {
       throw Exception('API 서버 응답 오류 (HTTP ${response.statusCode})');
     }
 
-    final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+    final bodyText = utf8.decode(response.bodyBytes);
+    if (bodyText.trimLeft().startsWith('<')) {
+      throw Exception('공공데이터 API 요청 형식 오류가 발생했습니다.');
+    }
+
+    final decoded = jsonDecode(bodyText);
     if (decoded is! Map<String, dynamic> ||
         decoded['COOKRCP01'] is! Map<String, dynamic>) {
       throw Exception('올바르지 않은 API 응답 형식입니다.');
