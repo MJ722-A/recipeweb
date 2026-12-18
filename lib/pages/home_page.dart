@@ -349,8 +349,30 @@ class _HomePageState extends State<HomePage> {
                             return FilterChip(
                               label: Text('#$tag'),
                               selected: selected,
-                              selectedColor: const Color(0xFFFFE0CC),
-                              checkmarkColor: const Color(0xFFD95D24),
+                              backgroundColor: Colors.white,
+                              selectedColor: const Color(0xFFD95D24),
+                              checkmarkColor: Colors.white,
+                              surfaceTintColor: Colors.transparent,
+                              elevation: 0,
+                              pressElevation: 0,
+                              labelStyle: TextStyle(
+                                color: selected
+                                    ? Colors.white
+                                    : const Color(0xFF2B2118),
+                                fontWeight: selected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                              side: BorderSide(
+                                color: selected
+                                    ? const Color(0xFFD95D24)
+                                    : const Color(0xFFD6C7B8),
+                                width: 1.2,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
                               onSelected: (_) => _toggleIngredient(tag),
                             );
                           }).toList(),
@@ -366,7 +388,7 @@ class _HomePageState extends State<HomePage> {
                               style: TextStyle(
                                 fontWeight: FontWeight.w600,
                                 fontSize: 13,
-                                color: Colors.black54,
+                                color: Color(0xFF2B2118),
                               ),
                             ),
                             ..._categories.map((cat) {
@@ -374,6 +396,30 @@ class _HomePageState extends State<HomePage> {
                               return ChoiceChip(
                                 label: Text(cat),
                                 selected: selected,
+                                showCheckmark: false,
+                                backgroundColor: Colors.white,
+                                selectedColor: const Color(0xFFD95D24),
+                                surfaceTintColor: Colors.transparent,
+                                elevation: 0,
+                                pressElevation: 0,
+                                labelStyle: TextStyle(
+                                  color: selected
+                                      ? Colors.white
+                                      : const Color(0xFF2B2118),
+                                  fontWeight: selected
+                                      ? FontWeight.w700
+                                      : FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                                side: BorderSide(
+                                  color: selected
+                                      ? const Color(0xFFD95D24)
+                                      : const Color(0xFFD6C7B8),
+                                  width: 1.2,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
                                 onSelected: (_) {
                                   setState(() => _selectedCategory = cat);
                                   _loadRecipes(reset: true);
