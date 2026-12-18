@@ -1,7 +1,9 @@
+import 'dart:math';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../models/recipe.dart';
 import '../services/firebase_service.dart';
+import '../widgets/recipe_image.dart';
 import '../widgets/weekly_meal_planner.dart';
 import 'detail_page.dart';
 
@@ -51,20 +53,37 @@ class _MealCalendarPageState extends State<MealCalendarPage> {
     return names[date.weekday % 7];
   }
 
-  List<DateTime> _buildCalendarDays(DateTime month) {
+  /// Returns list of nullable DateTimes aligned to Sunday..Saturday grid.
+  /// Leading/trailing slots outside [_focusedMonth] are null (empty cells).
+  List<DateTime?> _buildMonthCells(DateTime month) {
     final firstDay = DateTime(month.year, month.month, 1);
-    final leadingDays = firstDay.weekday % 7;
-    final gridStart = firstDay.subtract(Duration(days: leadingDays));
-
+    final leadingEmpty = firstDay.weekday % 7;
     final nextMonth = DateTime(month.year, month.month + 1, 1);
     final daysInMonth = nextMonth.subtract(const Duration(days: 1)).day;
-    final totalNeeded = leadingDays + daysInMonth;
-    final totalCells = ((totalNeeded + 6) ~/ 7) * 7;
 
-    return List.generate(
-      totalCells,
-      (index) => gridStart.add(Duration(days: index)),
-    );
+    final cells = <DateTime?>[
+      for (int i = 0; i < leadingEmpty; i++) null,
+      for (int d = 1; d <= daysInMonth; d++) DateTime(month.year, month.month, d),
+    ];
+
+    while (cells.length % 7 != 0) {
+      cells.add(null);
+    }
+    return cells;
+  }
+
+  /// Picks 1 image URL randomly (seeded per dateKey so UI stays stable across rebuilds)
+  /// from the meals logged on that date.
+  String? _pickRandomMealImage(String dateKey, DailyMealLog? log) {
+    if (log == null) return null;
+    final images = [log.breakfast, log.lunch, log.dinner]
+        .whereType<MealEntry>()
+        .map((e) => e.imageUrl?.trim() ?? '')
+        .where((url) => url.isNotEmpty)
+        .toList();
+    if (images.isEmpty) return null;
+    final index = Random(dateKey.hashCode).nextInt(images.length);
+    return images[index];
   }
 
   Future<void> _openMealEditor(MealType mealType, MealEntry? existing) async {
@@ -82,7 +101,7 @@ class _MealCalendarPageState extends State<MealCalendarPage> {
 
   @override
   Widget build(BuildContext context) {
-    final calendarDays = _buildCalendarDays(_focusedMonth);
+    final cells = _buildMonthCells(_focusedMonth);
     final selectedKey = FirebaseService.formatDateKey(_selectedDate);
     final todayKey = FirebaseService.formatDateKey(DateTime.now());
 
@@ -109,222 +128,167 @@ class _MealCalendarPageState extends State<MealCalendarPage> {
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(20),
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 960),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Monthly Calendar Card
-                    Card(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(20),
-                        child: Column(
-                          children: [
-                            // Month Navigation
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
+                constraints: const BoxConstraints(maxWidth: 1020),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final isWide = constraints.maxWidth >= 820;
+
+                    final calendarSection = ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // Top Header: Large Month + < [YYYY년 M월] >
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 6,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                IconButton(
-                                  tooltip: '이전 달',
-                                  onPressed: () => _shiftMonth(-1),
-                                  icon: const Icon(
-                                    Icons.chevron_left_rounded,
-                                    color: Color(0xFF9E826C),
-                                    size: 28,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
                                 Text(
-                                  '${_focusedMonth.year}년 ${_focusedMonth.month}월',
+                                  '${_focusedMonth.month}월',
                                   style: const TextStyle(
-                                    fontSize: 20,
-                                    fontWeight: FontWeight.bold,
-                                    color: Color(0xFF53483F),
+                                    fontSize: 28,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFF2B2118),
                                   ),
                                 ),
-                                const SizedBox(width: 12),
-                                IconButton(
-                                  tooltip: '다음 달',
-                                  onPressed: () => _shiftMonth(1),
-                                  icon: const Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: Color(0xFF9E826C),
-                                    size: 28,
-                                  ),
+                                Row(
+                                  children: [
+                                    _CircleNavButton(
+                                      icon: Icons.chevron_left_rounded,
+                                      tooltip: '이전 달',
+                                      onTap: () => _shiftMonth(-1),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 7,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF3EFEA),
+                                        borderRadius: BorderRadius.circular(20),
+                                      ),
+                                      child: Text(
+                                        '${_focusedMonth.year}년 ${_focusedMonth.month}월',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          color: Color(0xFF2B2118),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _CircleNavButton(
+                                      icon: Icons.chevron_right_rounded,
+                                      tooltip: '다음 달',
+                                      onTap: () => _shiftMonth(1),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 12),
+                          ),
+                          const SizedBox(height: 10),
 
-                            // Weekday Headers
-                            Row(
-                              children: ['일', '월', '화', '수', '목', '금', '토']
-                                  .asMap()
-                                  .entries
-                                  .map((entry) {
-                                final idx = entry.key;
-                                final label = entry.value;
-                                Color color = const Color(0xFF6B6057);
-                                if (idx == 0) {
-                                  color = const Color(0xFFE57B6B);
-                                } else if (idx == 6) {
-                                  color = const Color(0xFF6CA9D0);
-                                }
-                                return Expanded(
-                                  child: Center(
-                                    child: Text(
-                                      label,
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 13,
-                                        color: color,
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
+                          // Rounded White Calendar Card
+                          Container(
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(24),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x0D000000),
+                                  blurRadius: 16,
+                                  offset: Offset(0, 6),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 10),
-
-                            // Monthly 7-column Grid
-                            GridView.builder(
-                              shrinkWrap: true,
-                              physics: const NeverScrollableScrollPhysics(),
-                              itemCount: calendarDays.length,
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 7,
-                                mainAxisSpacing: 6,
-                                crossAxisSpacing: 6,
-                                childAspectRatio: 1.05,
-                              ),
-                              itemBuilder: (context, index) {
-                                final day = calendarDays[index];
-                                final isCurrentMonth =
-                                    day.month == _focusedMonth.month;
-                                final dayKey =
-                                    FirebaseService.formatDateKey(day);
-                                final isSelected = dayKey == selectedKey;
-                                final isToday = dayKey == todayKey;
-                                final log = logsMap[dayKey];
-                                final weekdayIdx = day.weekday % 7;
-
-                                Color textColor = const Color(0xFF53483F);
-                                if (weekdayIdx == 0) {
-                                  textColor = const Color(0xFFE57B6B);
-                                } else if (weekdayIdx == 6) {
-                                  textColor = const Color(0xFF6CA9D0);
-                                }
-                                if (!isCurrentMonth) {
-                                  textColor = textColor.withValues(alpha: 0.35);
-                                }
-
-                                final mealCount = [
-                                  log?.breakfast,
-                                  log?.lunch,
-                                  log?.dinner,
-                                ].where((e) => e != null).length;
-
-                                return InkWell(
-                                  borderRadius: BorderRadius.circular(12),
-                                  onTap: () {
-                                    setState(() {
-                                      _selectedDate = day;
-                                      if (day.month != _focusedMonth.month ||
-                                          day.year != _focusedMonth.year) {
-                                        _focusedMonth = DateTime(
-                                          day.year,
-                                          day.month,
-                                          1,
-                                        );
-                                      }
-                                    });
-                                  },
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      color: isSelected
-                                          ? const Color(0xFFFFEFE0)
-                                          : isToday
-                                              ? const Color(0xFFFAF8F5)
-                                              : Colors.transparent,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(
-                                        color: isSelected
-                                            ? const Color(0xFFD95D24)
-                                            : isToday
-                                                ? const Color(0xFFD6C7B8)
-                                                : Colors.transparent,
-                                        width: 1.2,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Container(
-                                          width: 30,
-                                          height: 30,
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: isSelected
-                                                ? const Color(0xFF9E826C)
-                                                : Colors.transparent,
-                                          ),
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            '${day.day}',
-                                            style: TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: isSelected || isToday
-                                                  ? FontWeight.bold
-                                                  : FontWeight.w500,
-                                              color: isSelected
-                                                  ? Colors.white
-                                                  : textColor,
-                                            ),
+                            child: Column(
+                              children: [
+                                // Weekday Headers
+                                Row(
+                                  children: ['일', '월', '화', '수', '목', '금', '토']
+                                      .asMap()
+                                      .entries
+                                      .map((entry) {
+                                    final idx = entry.key;
+                                    final label = entry.value;
+                                    Color color = const Color(0xFF7A726B);
+                                    if (idx == 0) {
+                                      color = const Color(0xFFE57B6B);
+                                    } else if (idx == 6) {
+                                      color = const Color(0xFF6CA9D0);
+                                    }
+                                    return Expanded(
+                                      child: Center(
+                                        child: Text(
+                                          label,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 12,
+                                            color: color,
                                           ),
                                         ),
-                                        const SizedBox(height: 4),
-                                        if (mealCount > 0)
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.center,
-                                            children: List.generate(
-                                              mealCount,
-                                              (_) => Container(
-                                                width: 5,
-                                                height: 5,
-                                                margin:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 1.5,
-                                                ),
-                                                decoration: const BoxDecoration(
-                                                  shape: BoxShape.circle,
-                                                  color: Color(0xFFD95D24),
-                                                ),
-                                              ),
-                                            ),
-                                          )
-                                        else
-                                          const SizedBox(height: 5),
-                                      ],
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                                const SizedBox(height: 12),
 
-                    // Selected Date Meal Details
-                    Card(
+                                // 7-Column Tile Grid
+                                GridView.builder(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: cells.length,
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: 7,
+                                    mainAxisSpacing: 8,
+                                    crossAxisSpacing: 8,
+                                    childAspectRatio: 0.88,
+                                  ),
+                                  itemBuilder: (context, index) {
+                                    final day = cells[index];
+                                    if (day == null) {
+                                      return const SizedBox.shrink();
+                                    }
+
+                                    final dayKey =
+                                        FirebaseService.formatDateKey(day);
+                                    final isSelected = dayKey == selectedKey;
+                                    final isToday = dayKey == todayKey;
+                                    final log = logsMap[dayKey];
+                                    final hasAnyMeal = log?.hasAnyMeal ?? false;
+                                    final randomImg =
+                                        _pickRandomMealImage(dayKey, log);
+
+                                    return _CalendarDayTile(
+                                      day: day.day,
+                                      isSelected: isSelected,
+                                      isToday: isToday,
+                                      hasAnyMeal: hasAnyMeal,
+                                      imageUrl: randomImg,
+                                      onTap: () {
+                                        setState(() => _selectedDate = day);
+                                      },
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+
+                    final detailSection = Card(
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(20),
                       ),
                       child: Padding(
                         padding: const EdgeInsets.all(20),
@@ -343,7 +307,7 @@ class _MealCalendarPageState extends State<MealCalendarPage> {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      '${_selectedDate.year}년 ${_selectedDate.month}월 ${_selectedDate.day}일 (${_weekdayLabel(_selectedDate)}) 식단',
+                                      '${_selectedDate.month}월 ${_selectedDate.day}일 (${_weekdayLabel(_selectedDate)}) 식단',
                                       style: const TextStyle(
                                         fontSize: 16,
                                         fontWeight: FontWeight.bold,
@@ -374,73 +338,213 @@ class _MealCalendarPageState extends State<MealCalendarPage> {
                               ],
                             ),
                             const SizedBox(height: 14),
-                            LayoutBuilder(
-                              builder: (context, constraints) {
-                                final isWide = constraints.maxWidth > 680;
-                                final slots = MealType.values.map((type) {
-                                  final entry = selectedLog.entryFor(type);
-                                  return MealSlotCard(
-                                    mealType: type,
-                                    entry: entry,
-                                    onAddOrEdit: () =>
-                                        _openMealEditor(type, entry),
-                                    onDelete: entry == null
-                                        ? null
-                                        : () => _firebaseService.deleteMealEntry(
-                                              uid: widget.user.uid,
-                                              date: _selectedDate,
-                                              mealType: type,
-                                            ),
-                                    onOpenRecipe: entry?.recipe == null
-                                        ? null
-                                        : () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (_) => DetailPage(
-                                                  recipe: entry!.recipe!,
-                                                  user: widget.user,
-                                                ),
+                            ...MealType.values.map((type) {
+                              final entry = selectedLog.entryFor(type);
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: MealSlotCard(
+                                  mealType: type,
+                                  entry: entry,
+                                  onAddOrEdit: () =>
+                                      _openMealEditor(type, entry),
+                                  onDelete: entry == null
+                                      ? null
+                                      : () => _firebaseService.deleteMealEntry(
+                                            uid: widget.user.uid,
+                                            date: _selectedDate,
+                                            mealType: type,
+                                          ),
+                                  onOpenRecipe: entry?.recipe == null
+                                      ? null
+                                      : () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (_) => DetailPage(
+                                                recipe: entry!.recipe!,
+                                                user: widget.user,
                                               ),
-                                            );
-                                          },
-                                  );
-                                }).toList();
-
-                                if (isWide) {
-                                  return Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(child: slots[0]),
-                                      const SizedBox(width: 12),
-                                      Expanded(child: slots[1]),
-                                      const SizedBox(width: 12),
-                                      Expanded(child: slots[2]),
-                                    ],
-                                  );
-                                }
-                                return Column(
-                                  children: [
-                                    slots[0],
-                                    const SizedBox(height: 10),
-                                    slots[1],
-                                    const SizedBox(height: 10),
-                                    slots[2],
-                                  ],
-                                );
-                              },
-                            ),
+                                            ),
+                                          );
+                                        },
+                                ),
+                              );
+                            }),
                           ],
                         ),
                       ),
-                    ),
-                  ],
+                    );
+
+                    if (isWide) {
+                      return Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          calendarSection,
+                          const SizedBox(width: 24),
+                          Expanded(child: detailSection),
+                        ],
+                      );
+                    }
+                    return Column(
+                      children: [
+                        calendarSection,
+                        const SizedBox(height: 20),
+                        detailSection,
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
           );
         },
+      ),
+    );
+  }
+}
+
+class _CircleNavButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _CircleNavButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFF3EFEA),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: Tooltip(
+          message: tooltip,
+          child: SizedBox(
+            width: 32,
+            height: 32,
+            child: Icon(icon, size: 20, color: const Color(0xFF53483F)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CalendarDayTile extends StatelessWidget {
+  final int day;
+  final bool isSelected;
+  final bool isToday;
+  final bool hasAnyMeal;
+  final String? imageUrl;
+  final VoidCallback onTap;
+
+  const _CalendarDayTile({
+    required this.day,
+    required this.isSelected,
+    required this.isToday,
+    required this.hasAnyMeal,
+    required this.imageUrl,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final hasImage = imageUrl != null && imageUrl!.isNotEmpty;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: onTap,
+      child: Container(
+        decoration: BoxDecoration(
+          color: hasAnyMeal && !hasImage
+              ? const Color(0xFFFFF2E6)
+              : const Color(0xFFF7F5F2),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFFD95D24)
+                : isToday
+                    ? const Color(0xFFB59E8C)
+                    : Colors.transparent,
+            width: isSelected ? 2 : 1.2,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasImage)
+              Padding(
+                padding: const EdgeInsets.all(3),
+                child: RecipeImage(
+                  url: imageUrl!,
+                  fit: BoxFit.cover,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+              )
+            else if (hasAnyMeal)
+              Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    '$day',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF2B2118),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  const Icon(
+                    Icons.fastfood_rounded,
+                    size: 16,
+                    color: Color(0xFFD95D24),
+                  ),
+                ],
+              )
+            else
+              Center(
+                child: Text(
+                  '$day',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: isSelected || isToday
+                        ? FontWeight.bold
+                        : FontWeight.w600,
+                    color: const Color(0xFF2B2118),
+                  ),
+                ),
+              ),
+            if (hasImage)
+              Positioned(
+                top: 4,
+                left: 4,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    '$day',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
