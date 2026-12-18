@@ -53,9 +53,9 @@
      - `Recipe.normalizeImageUrl()`에서 `http://` URL을 `https://`로 변환하여 Mixed Content 차단을 방지했습니다.
      - 웹 환경(`dart.library.js_interop`)에서는 `HtmlElementView`와 `package:web`의 `HTMLImageElement`(`<img>`)로 직접 렌더링하고, 로드 실패 시 대체 UI가 보이도록 `RecipeImage` 위젯을 구현했습니다.
 
-2. **메뉴명·재료 통합 검색 구현**
-   - **문제:** 식품안전나라 API는 메뉴명(`RCP_NM`)과 재료(`RCP_PARTS_DTLS`) 파라미터가 분리되어 있어 단일 파라미터만 호출하면 검색 누락이 발생했습니다.
-   - **해결:** 텍스트 검색 시 `RCP_NM`과 `RCP_PARTS_DTLS` 요청을 `Future.wait`로 병렬 호출한 뒤 `RCP_SEQ` 기준으로 중복을 제거해 통합 결과를 제공하도록 개선했습니다.
+2. **메뉴명·재료 통합 검색 및 `INFO-500` 동시 접속 제한 오류 해결**
+   - **문제:** 식품안전나라 API는 메뉴명(`RCP_NM`)과 재료(`RCP_PARTS_DTLS`) 파라미터가 분리되어 있어 단일 파라미터만 호출하면 검색 누락이 발생했습니다. 초기에는 `Future.wait`로 두 요청을 병렬 호출했으나, 동일 인증키 동시 요청 제한으로 `INFO-500 (현재 접속 중인 인증키입니다)` 오류가 발생했습니다.
+   - **해결:** 병렬 호출을 순차 호출(`await` 후 `await`)로 변경해 동시 접속을 방지하고, `INFO-500` 응답 시 짧은 지연 후 자동 재시도(`_requestWithRetry`)하도록 개선했습니다. 또한 `RCP_SEQ` 기준으로 중복을 제거해 통합 검색 결과를 제공합니다.
 
 3. **GitHub Pages 배포 경로(`--base-href`) 설정**
    - **문제:** GitHub Pages의 프로젝트 페이지 경로(`https://<username>.github.io/recipeweb/`)에서는 기본 루트(`/`) 기준으로 빌드하면 에셋 및 스크립트 경로가 404 오류가 발생합니다.

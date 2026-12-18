@@ -27,31 +27,31 @@ class RecipeApiService {
     final trimmedQuery = query.trim();
 
     if (trimmedQuery.isNotEmpty && selectedIngredients.isEmpty) {
-      // Search both recipe name and ingredient details in parallel, then merge.
-      final results = await Future.wait([
-        _request(
-          startIdx: startIdx,
-          endIdx: endIdx,
-          params: {
-            'RCP_NM': trimmedQuery,
-            if (category != '전체') 'RCP_PAT2': category,
-          },
-        ),
-        _request(
-          startIdx: startIdx,
-          endIdx: endIdx,
-          params: {
-            'RCP_PARTS_DTLS': trimmedQuery,
-            if (category != '전체') 'RCP_PAT2': category,
-          },
-        ),
-      ]);
+      // Sequential requests prevent FoodSafetyKorea API INFO-500 concurrent-key errors.
+      final byName = await _requestWithRetry(
+        startIdx: startIdx,
+        endIdx: endIdx,
+        params: {
+          'RCP_NM': trimmedQuery,
+          if (category != '전체') 'RCP_PAT2': category,
+        },
+      );
+
+      final byIngredient = await _requestWithRetry(
+        startIdx: startIdx,
+        endIdx: endIdx,
+        params: {
+          'RCP_PARTS_DTLS': trimmedQuery,
+          if (category != '전체') 'RCP_PAT2': category,
+        },
+      );
 
       final mergedMap = <String, Recipe>{};
-      for (final res in results) {
-        for (final r in res.recipes) {
-          mergedMap[r.id] = r;
-        }
+      for (final r in byName.recipes) {
+        mergedMap[r.id] = r;
+      }
+      for (final r in byIngredient.recipes) {
+        mergedMap[r.id] = r;
       }
       final mergedList = mergedMap.values.toList();
       return RecipeSearchResult(
@@ -68,7 +68,7 @@ class RecipeApiService {
       params['RCP_PAT2'] = category;
     }
 
-    final res = await _request(
+    final res = await _requestWithRetry(
       startIdx: startIdx,
       endIdx: endIdx,
       params: params,
@@ -94,6 +94,29 @@ class RecipeApiService {
       recipes: filtered,
       totalCount: res.totalCount,
     );
+  }
+
+  Future<RecipeSearchResult> _requestWithRetry({
+    required int startIdx,
+    required int endIdx,
+    Map<String, String> params = const {},
+  }) async {
+    const maxAttempts = 3;
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await _request(
+          startIdx: startIdx,
+          endIdx: endIdx,
+          params: params,
+        );
+      } on _ConcurrentKeyException {
+        if (attempt == maxAttempts) {
+          throw Exception('API 동시 접속 제한(INFO-500)으로 잠시 후 다시 시도해 주세요.');
+        }
+        await Future.delayed(Duration(milliseconds: 500 * attempt));
+      }
+    }
+    throw Exception('공공데이터 API 요청에 실패했습니다.');
   }
 
   Future<RecipeSearchResult> _request({
@@ -129,6 +152,9 @@ class RecipeApiService {
     if (code == 'INFO-200') {
       return const RecipeSearchResult(recipes: [], totalCount: 0);
     }
+    if (code == 'INFO-500') {
+      throw const _ConcurrentKeyException();
+    }
     if (code.isNotEmpty && code != 'INFO-000') {
       throw Exception('공공데이터 API 오류 ($code): $msg');
     }
@@ -143,4 +169,8 @@ class RecipeApiService {
 
     return RecipeSearchResult(recipes: recipes, totalCount: totalCount);
   }
+}
+
+class _ConcurrentKeyException implements Exception {
+  const _ConcurrentKeyException();
 }

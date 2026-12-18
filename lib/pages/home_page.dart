@@ -356,35 +356,31 @@ class _HomePageState extends State<HomePage> {
                           }).toList(),
                         ),
                         const SizedBox(height: 12),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: [
-                              const Text(
-                                '요리 종류: ',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
-                                  color: Colors.black54,
-                                ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            const Text(
+                              '요리 종류:',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                                color: Colors.black54,
                               ),
-                              const SizedBox(width: 6),
-                              ..._categories.map((cat) {
-                                final selected = _selectedCategory == cat;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: ChoiceChip(
-                                    label: Text(cat),
-                                    selected: selected,
-                                    onSelected: (_) {
-                                      setState(() => _selectedCategory = cat);
-                                      _loadRecipes(reset: true);
-                                    },
-                                  ),
-                                );
-                              }),
-                            ],
-                          ),
+                            ),
+                            ..._categories.map((cat) {
+                              final selected = _selectedCategory == cat;
+                              return ChoiceChip(
+                                label: Text(cat),
+                                selected: selected,
+                                onSelected: (_) {
+                                  setState(() => _selectedCategory = cat);
+                                  _loadRecipes(reset: true);
+                                },
+                              );
+                            }),
+                          ],
                         ),
                       ],
                     ),
