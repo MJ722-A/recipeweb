@@ -195,3 +195,116 @@ class RecipeNote {
     );
   }
 }
+
+enum MealType {
+  breakfast('breakfast', '아침'),
+  lunch('lunch', '점심'),
+  dinner('dinner', '저녁');
+
+  final String key;
+  final String label;
+  const MealType(this.key, this.label);
+}
+
+class MealEntry {
+  final String title;
+  final String? recipeId;
+  final String? calories;
+  final String? imageUrl;
+  final Recipe? recipe;
+  final bool isCustom;
+
+  const MealEntry({
+    required this.title,
+    this.recipeId,
+    this.calories,
+    this.imageUrl,
+    this.recipe,
+    this.isCustom = false,
+  });
+
+  double get caloriesValue => double.tryParse(calories ?? '') ?? 0;
+
+  factory MealEntry.fromRecipe(Recipe recipe) => MealEntry(
+        title: recipe.name,
+        recipeId: recipe.id,
+        calories: recipe.calories,
+        imageUrl: recipe.displayImageUrl,
+        recipe: recipe,
+        isCustom: false,
+      );
+
+  Map<String, dynamic> toMap() => {
+        'title': title,
+        'recipeId': recipeId,
+        'calories': calories,
+        'imageUrl': imageUrl,
+        'isCustom': isCustom,
+        if (recipe != null) 'recipe': recipe!.toMap(),
+      };
+
+  factory MealEntry.fromMap(Map<String, dynamic> map) {
+    final recipeData = map['recipe'];
+    return MealEntry(
+      title: (map['title'] ?? '').toString(),
+      recipeId: map['recipeId']?.toString(),
+      calories: map['calories']?.toString(),
+      imageUrl: map['imageUrl']?.toString(),
+      isCustom: (map['isCustom'] as bool?) ?? false,
+      recipe: recipeData is Map<String, dynamic>
+          ? Recipe.fromMap(recipeData)
+          : null,
+    );
+  }
+}
+
+class DailyMealLog {
+  final String dateKey;
+  final MealEntry? breakfast;
+  final MealEntry? lunch;
+  final MealEntry? dinner;
+
+  const DailyMealLog({
+    required this.dateKey,
+    this.breakfast,
+    this.lunch,
+    this.dinner,
+  });
+
+  bool get hasAnyMeal =>
+      breakfast != null || lunch != null || dinner != null;
+
+  double get totalCalories =>
+      (breakfast?.caloriesValue ?? 0) +
+      (lunch?.caloriesValue ?? 0) +
+      (dinner?.caloriesValue ?? 0);
+
+  MealEntry? entryFor(MealType type) {
+    switch (type) {
+      case MealType.breakfast:
+        return breakfast;
+      case MealType.lunch:
+        return lunch;
+      case MealType.dinner:
+        return dinner;
+    }
+  }
+
+  factory DailyMealLog.fromMap(String dateKey, Map<String, dynamic> map) {
+    MealEntry? parseEntry(String key) {
+      final raw = map[key];
+      if (raw is Map<String, dynamic>) {
+        return MealEntry.fromMap(raw);
+      }
+      return null;
+    }
+
+    return DailyMealLog(
+      dateKey: dateKey,
+      breakfast: parseEntry(MealType.breakfast.key),
+      lunch: parseEntry(MealType.lunch.key),
+      dinner: parseEntry(MealType.dinner.key),
+    );
+  }
+}
+

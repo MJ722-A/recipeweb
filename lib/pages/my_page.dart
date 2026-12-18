@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/recipe.dart';
 import '../services/firebase_service.dart';
 import '../widgets/recipe_image.dart';
+import '../widgets/weekly_meal_planner.dart';
 import 'detail_page.dart';
 
 class MyPage extends StatelessWidget {
@@ -28,162 +29,202 @@ class MyPage extends StatelessWidget {
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 960),
-            child: Column(
-              children: [
-                // Profile & Calorie Summary
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
-                  child: StreamBuilder<List<Recipe>>(
-                    stream: firebaseService.streamBookmarks(user.uid),
-                    builder: (context, bookmarkSnap) {
-                      final bookmarks = bookmarkSnap.data ?? [];
-                      final avgCalories = bookmarks.isEmpty
-                          ? 0
-                          : (bookmarks
-                                      .map((r) => r.caloriesValue)
-                                      .reduce((a, b) => a + b) /
-                                  bookmarks.length)
-                              .round();
+            child: NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Profile & Calorie Summary
+                        StreamBuilder<List<Recipe>>(
+                          stream: firebaseService.streamBookmarks(user.uid),
+                          builder: (context, bookmarkSnap) {
+                            final bookmarks = bookmarkSnap.data ?? [];
+                            final avgCalories = bookmarks.isEmpty
+                                ? 0
+                                : (bookmarks
+                                            .map((r) => r.caloriesValue)
+                                            .reduce((a, b) => a + b) /
+                                        bookmarks.length)
+                                    .round();
 
-                      return StreamBuilder<List<RecipeNote>>(
-                        stream: firebaseService.streamNotes(user.uid),
-                        builder: (context, noteSnap) {
-                          final notes = noteSnap.data ?? [];
-                          return Card(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.all(20),
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final isWide = constraints.maxWidth > 600;
-                                  final profile = Row(
-                                    children: [
-                                      CircleAvatar(
-                                        radius: 28,
-                                        backgroundColor:
-                                            const Color(0xFFFFEFE0),
-                                        child: Text(
-                                          userName.isNotEmpty
-                                              ? userName[0]
-                                              : 'U',
-                                          style: const TextStyle(
-                                            fontSize: 22,
-                                            fontWeight: FontWeight.bold,
-                                            color: Color(0xFFD95D24),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 14),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            '$userName 님의 레시피 북',
-                                            style: const TextStyle(
-                                              fontSize: 18,
-                                              fontWeight: FontWeight.bold,
+                            return StreamBuilder<List<RecipeNote>>(
+                              stream: firebaseService.streamNotes(user.uid),
+                              builder: (context, noteSnap) {
+                                final notes = noteSnap.data ?? [];
+                                return Card(
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(18),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(20),
+                                    child: LayoutBuilder(
+                                      builder: (context, constraints) {
+                                        final isWide =
+                                            constraints.maxWidth > 600;
+                                        final profile = Row(
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 28,
+                                              backgroundColor:
+                                                  const Color(0xFFFFEFE0),
+                                              child: Text(
+                                                userName.isNotEmpty
+                                                    ? userName[0]
+                                                    : 'U',
+                                                style: const TextStyle(
+                                                  fontSize: 22,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: Color(0xFFD95D24),
+                                                ),
+                                              ),
                                             ),
-                                          ),
-                                          const SizedBox(height: 4),
-                                          Text(
-                                            user.email ?? '',
-                                            style: TextStyle(
-                                              color: Colors.grey[600],
+                                            const SizedBox(width: 14),
+                                            Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  '$userName 님의 레시피 북',
+                                                  style: const TextStyle(
+                                                    fontSize: 18,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  user.email ?? '',
+                                                  style: TextStyle(
+                                                    color: Colors.grey[600],
+                                                  ),
+                                                ),
+                                              ],
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  );
+                                          ],
+                                        );
 
-                                  final stats = Wrap(
-                                    spacing: 12,
-                                    runSpacing: 12,
-                                    children: [
-                                      _StatChip(
-                                        icon: Icons.favorite_rounded,
-                                        color: Colors.redAccent,
-                                        label: '즐겨찾기',
-                                        value: '${bookmarks.length}개',
-                                      ),
-                                      _StatChip(
-                                        icon: Icons.local_fire_department,
-                                        color: const Color(0xFFD95D24),
-                                        label: '평균 열량',
-                                        value: '$avgCalories kcal',
-                                      ),
-                                      _StatChip(
-                                        icon: Icons.edit_note_rounded,
-                                        color: const Color(0xFF3E7B58),
-                                        label: '요리 메모',
-                                        value: '${notes.length}개',
-                                      ),
-                                    ],
-                                  );
+                                        final stats = Wrap(
+                                          spacing: 12,
+                                          runSpacing: 12,
+                                          children: [
+                                            _StatChip(
+                                              icon: Icons.favorite_rounded,
+                                              color: Colors.redAccent,
+                                              label: '즐겨찾기',
+                                              value: '${bookmarks.length}개',
+                                            ),
+                                            _StatChip(
+                                              icon:
+                                                  Icons.local_fire_department,
+                                              color: const Color(0xFFD95D24),
+                                              label: '평균 열량',
+                                              value: '$avgCalories kcal',
+                                            ),
+                                            _StatChip(
+                                              icon: Icons.edit_note_rounded,
+                                              color: const Color(0xFF3E7B58),
+                                              label: '요리 메모',
+                                              value: '${notes.length}개',
+                                            ),
+                                          ],
+                                        );
 
-                                  if (isWide) {
-                                    return Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [profile, stats],
-                                    );
-                                  }
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      profile,
-                                      const SizedBox(height: 16),
-                                      stats,
-                                    ],
-                                  );
-                                },
-                              ),
-                            ),
-                          );
-                        },
-                      );
-                    },
+                                        if (isWide) {
+                                          return Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [profile, stats],
+                                          );
+                                        }
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            profile,
+                                            const SizedBox(height: 16),
+                                            stats,
+                                          ],
+                                        );
+                                      },
+                                    ),
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 14),
+                        // Weekly Meal Calendar & Breakfast/Lunch/Dinner Planner
+                        WeeklyMealPlanner(user: user),
+                      ],
+                    ),
                   ),
                 ),
-
-                const TabBar(
-                  tabs: [
-                    Tab(
-                      icon: Icon(Icons.favorite_outline),
-                      text: '즐겨찾기 레시피',
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _TabBarHeaderDelegate(
+                    const TabBar(
+                      tabs: [
+                        Tab(
+                          icon: Icon(Icons.favorite_outline),
+                          text: '즐겨찾기 레시피',
+                        ),
+                        Tab(
+                          icon: Icon(Icons.edit_note),
+                          text: '내 요리 메모',
+                        ),
+                      ],
                     ),
-                    Tab(
-                      icon: Icon(Icons.edit_note),
-                      text: '내 요리 메모',
-                    ),
-                  ],
-                ),
-
-                Expanded(
-                  child: TabBarView(
-                    children: [
-                      _BookmarksTab(
-                        user: user,
-                        firebaseService: firebaseService,
-                      ),
-                      _NotesTab(
-                        user: user,
-                        firebaseService: firebaseService,
-                      ),
-                    ],
                   ),
                 ),
               ],
+              body: TabBarView(
+                children: [
+                  _BookmarksTab(
+                    user: user,
+                    firebaseService: firebaseService,
+                  ),
+                  _NotesTab(
+                    user: user,
+                    firebaseService: firebaseService,
+                  ),
+                ],
+              ),
             ),
           ),
         ),
       ),
     );
   }
+}
+
+class _TabBarHeaderDelegate extends SliverPersistentHeaderDelegate {
+  final TabBar tabBar;
+
+  const _TabBarHeaderDelegate(this.tabBar);
+
+  @override
+  double get minExtent => tabBar.preferredSize.height;
+
+  @override
+  double get maxExtent => tabBar.preferredSize.height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      color: const Color(0xFFFAF8F5),
+      child: tabBar,
+    );
+  }
+
+  @override
+  bool shouldRebuild(_TabBarHeaderDelegate oldDelegate) => false;
 }
 
 class _StatChip extends StatelessWidget {

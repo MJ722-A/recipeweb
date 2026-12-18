@@ -127,6 +127,97 @@ class _DetailPageState extends State<DetailPage> {
     }
   }
 
+  Future<void> _openAddToMealDialog() async {
+    DateTime selectedDate = DateTime.now();
+    MealType selectedMeal = MealType.lunch;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final dateText =
+              '${selectedDate.year}년 ${selectedDate.month}월 ${selectedDate.day}일';
+          return AlertDialog(
+            title: const Text('내 식단에 기록하기'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  widget.recipe.name,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: selectedDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2035),
+                    );
+                    if (picked != null) {
+                      setDialogState(() => selectedDate = picked);
+                    }
+                  },
+                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
+                  label: Text('날짜: $dateText'),
+                ),
+                const SizedBox(height: 14),
+                SegmentedButton<MealType>(
+                  segments: MealType.values
+                      .map(
+                        (m) => ButtonSegment<MealType>(
+                          value: m,
+                          label: Text(m.label),
+                        ),
+                      )
+                      .toList(),
+                  selected: {selectedMeal},
+                  onSelectionChanged: (sel) {
+                    setDialogState(() => selectedMeal = sel.first);
+                  },
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('취소'),
+              ),
+              FilledButton(
+                onPressed: () async {
+                  await _firebaseService.saveMealEntry(
+                    uid: widget.user.uid,
+                    date: selectedDate,
+                    mealType: selectedMeal,
+                    entry: MealEntry.fromRecipe(widget.recipe),
+                  );
+                  if (dialogContext.mounted) {
+                    Navigator.pop(dialogContext);
+                  }
+                  if (mounted) {
+                    ScaffoldMessenger.of(this.context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          '${selectedDate.month}월 ${selectedDate.day}일 ${selectedMeal.label} 식단에 추가했습니다.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+                child: const Text('기록하기'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final recipe = widget.recipe;
@@ -136,6 +227,11 @@ class _DetailPageState extends State<DetailPage> {
       appBar: AppBar(
         title: Text(recipe.name),
         actions: [
+          TextButton.icon(
+            onPressed: _openAddToMealDialog,
+            icon: const Icon(Icons.calendar_month_outlined, size: 18),
+            label: const Text('식단 추가'),
+          ),
           StreamBuilder<Set<String>>(
             stream: _firebaseService.streamBookmarkIds(widget.user.uid),
             builder: (context, snapshot) {

@@ -30,4 +30,25 @@ void main() {
     expect(recipe.steps.length, 1);
     expect(recipe.steps.first.description, '재료를 섞어 찜기에 찐다.');
   });
+
+  test('DailyMealLog calculates total calories across meals', () {
+    final log = DailyMealLog.fromMap('2026-12-18', {
+      'breakfast': {
+        'title': '새우두부계란찜',
+        'calories': '220',
+        'isCustom': false,
+      },
+      'lunch': {
+        'title': '제육볶음 정식',
+        'calories': '650',
+        'isCustom': true,
+      },
+    });
+
+    expect(log.hasAnyMeal, true);
+    expect(log.breakfast?.title, '새우두부계란찜');
+    expect(log.lunch?.isCustom, true);
+    expect(log.dinner, isNull);
+    expect(log.totalCalories, 870);
+  });
 }

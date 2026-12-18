@@ -137,4 +137,50 @@ class FirebaseService {
   Future<void> deleteNote(String uid, String recipeId) async {
     await _noteCol(uid).doc(recipeId).delete();
   }
+
+  CollectionReference<Map<String, dynamic>> _mealCol(String uid) =>
+      _db.collection('users').doc(uid).collection('meal_logs');
+
+  static String formatDateKey(DateTime date) {
+    final y = date.year.toString().padLeft(4, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    final d = date.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
+  }
+
+  Stream<Map<String, DailyMealLog>> streamMealLogs(String uid) {
+    return _mealCol(uid).snapshots().map((snap) {
+      final result = <String, DailyMealLog>{};
+      for (final doc in snap.docs) {
+        result[doc.id] = DailyMealLog.fromMap(doc.id, doc.data());
+      }
+      return result;
+    });
+  }
+
+  Future<void> saveMealEntry({
+    required String uid,
+    required DateTime date,
+    required MealType mealType,
+    required MealEntry entry,
+  }) async {
+    final dateKey = formatDateKey(date);
+    await _mealCol(uid).doc(dateKey).set({
+      'dateKey': dateKey,
+      mealType.key: entry.toMap(),
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> deleteMealEntry({
+    required String uid,
+    required DateTime date,
+    required MealType mealType,
+  }) async {
+    final dateKey = formatDateKey(date);
+    await _mealCol(uid).doc(dateKey).set({
+      mealType.key: FieldValue.delete(),
+      'updatedAt': DateTime.now().millisecondsSinceEpoch,
+    }, SetOptions(merge: true));
+  }
 }
