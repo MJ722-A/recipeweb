@@ -75,4 +75,6 @@
 
 ---
 ## 5. 화면 미리보기
-
+<img width="1066" height="857" alt="마이페이지" src="https://github.com/user-attachments/assets/a1b748c8-ed12-46a9-9262-80129c398978" />
+<img width="1912" height="777" alt="메인화면" src="https://github.com/user-attachments/assets/8924bdcb-3456-45de-af02-1506eabb839a" />
+<img width="1062" height="777" alt="식단캘린더" src="https://github.com/user-attachments/assets/e36e2c89-96ba-405d-9143-ed981ae1ad8c" />
