@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import '../models/recipe.dart';
 import '../pages/detail_page.dart';
+import '../pages/meal_calendar_page.dart';
 import '../services/firebase_service.dart';
 import 'recipe_image.dart';
 
@@ -57,7 +58,7 @@ class _WeeklyMealPlannerState extends State<WeeklyMealPlanner> {
   Future<void> _openMealEditor(MealType mealType, MealEntry? existing) async {
     await showDialog<void>(
       context: context,
-      builder: (context) => _MealEntryDialog(
+      builder: (context) => MealEntryDialog(
         user: widget.user,
         date: _selectedDate,
         mealType: mealType,
@@ -105,17 +106,45 @@ class _WeeklyMealPlannerState extends State<WeeklyMealPlanner> {
                     ),
                     Align(
                       alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: _goToToday,
-                        icon: const Icon(Icons.today_rounded, size: 16),
-                        label: const Text('오늘'),
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 6,
+                      child: Wrap(
+                        spacing: 4,
+                        children: [
+                          TextButton.icon(
+                            onPressed: _goToToday,
+                            icon: const Icon(Icons.today_rounded, size: 16),
+                            label: const Text('오늘'),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                            ),
                           ),
-                          visualDensity: VisualDensity.compact,
-                        ),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      MealCalendarPage(user: widget.user),
+                                ),
+                              );
+                            },
+                            icon: const Icon(
+                              Icons.calendar_month_outlined,
+                              size: 16,
+                            ),
+                            label: const Text('전체보기'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -279,7 +308,7 @@ class _WeeklyMealPlannerState extends State<WeeklyMealPlanner> {
                     final isWide = constraints.maxWidth > 680;
                     final slots = MealType.values.map((type) {
                       final entry = selectedLog.entryFor(type);
-                      return _MealSlotCard(
+                      return MealSlotCard(
                         mealType: type,
                         entry: entry,
                         onAddOrEdit: () => _openMealEditor(type, entry),
@@ -338,14 +367,14 @@ class _WeeklyMealPlannerState extends State<WeeklyMealPlanner> {
   }
 }
 
-class _MealSlotCard extends StatelessWidget {
+class MealSlotCard extends StatelessWidget {
   final MealType mealType;
   final MealEntry? entry;
   final VoidCallback onAddOrEdit;
   final VoidCallback? onDelete;
   final VoidCallback? onOpenRecipe;
 
-  const _MealSlotCard({
+  const MealSlotCard({
     required this.mealType,
     required this.entry,
     required this.onAddOrEdit,
@@ -542,14 +571,14 @@ class _MealSlotCard extends StatelessWidget {
   }
 }
 
-class _MealEntryDialog extends StatefulWidget {
+class MealEntryDialog extends StatefulWidget {
   final User user;
   final DateTime date;
   final MealType mealType;
   final MealEntry? existing;
   final FirebaseService firebaseService;
 
-  const _MealEntryDialog({
+  const MealEntryDialog({
     required this.user,
     required this.date,
     required this.mealType,
@@ -558,10 +587,10 @@ class _MealEntryDialog extends StatefulWidget {
   });
 
   @override
-  State<_MealEntryDialog> createState() => _MealEntryDialogState();
+  State<MealEntryDialog> createState() => MealEntryDialogState();
 }
 
-class _MealEntryDialogState extends State<_MealEntryDialog> {
+class MealEntryDialogState extends State<MealEntryDialog> {
   late bool _useSavedMode;
   final _titleController = TextEditingController();
   final _calController = TextEditingController();
